@@ -60,7 +60,6 @@ end
 -- The override lives in one EllesmereUI profile's chat settings. We remember that settings table
 -- (overrideStore) and, saved with our own settings in case the game ends without a logout,
 -- store.override = { profile = <name>, prev = <the profile's own value> }.
-local OVERRIDE = "visibilityOverride"
 local overrideStore, overridePrev   -- the memory copy of store.override (a reset of our settings may drop the saved one)
 
 -- puts the profile's own value back (only while our "never" is still there: a value the player
@@ -70,10 +69,7 @@ local function GiveBack()
     local saved = s.override
     local store, prev = overrideStore, overridePrev
     if not store and saved then store, prev = EUI.ChatStoreOf(saved.profile), saved.prev end
-    if store and store[OVERRIDE] == "never" then
-        store[OVERRIDE] = prev
-        EUI.RequestVisibilityUpdate()
-    end
+    if store and EUI.ChatOverride(store) == "never" then EUI.SetChatOverride(store, prev) end
     overrideStore, overridePrev, s.override = nil, nil, nil
 end
 
@@ -93,14 +89,13 @@ local function EuiHide()
     if not overrideStore then
         local saved = s.override
         -- left behind by an earlier session that ended without a logout: its value is the real one, keep it
-        if not (saved and saved.profile == name and store[OVERRIDE] == "never") then
+        if not (saved and saved.profile == name and EUI.ChatOverride(store) == "never") then
             GiveBack()
-            s.override = { profile = name, prev = store[OVERRIDE] }
+            s.override = { profile = name, prev = EUI.ChatOverride(store) }
         end
         overrideStore, overridePrev = store, s.override.prev
     end
-    store[OVERRIDE] = "never"
-    EUI.RequestVisibilityUpdate()
+    EUI.SetChatOverride(store, "never")
     return true
 end
 

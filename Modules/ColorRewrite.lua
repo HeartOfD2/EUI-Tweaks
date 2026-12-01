@@ -155,7 +155,9 @@ function Rewrite.Search()
     for _, entry in ipairs(EUI.SavedTables()) do
         local name, t = entry[1], entry[2]
         -- the main table: with scope "active" only the active profile of all profiles
-        local only = (scope == "active" and EUI.IsMainRoot(name) and active) or nil
+        -- (no active profile known: no profile at all, never every profile)
+        local only = nil
+        if scope == "active" and EUI.IsMainRoot(name) then only = active or " none " end
         Scan(name, t, {}, {}, only)
     end
     for _, h in ipairs(hits) do h.on = true end

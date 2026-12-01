@@ -58,7 +58,11 @@ end
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
-    for i = 1, #list do list[i](...) end
+    for i = 1, #list do
+        -- one failing handler must not stop the others of the same event
+        local ok, err = pcall(list[i], ...)
+        if not ok then geterrorhandler()(err) end
+    end
 end)
 
 -- internal messages between modules (no game event)

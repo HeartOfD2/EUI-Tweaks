@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3 (2026-12-01)
+
+- Fixed: the icon search works again with EllesmereUI 9.9, which replaced the macro page's own icon picker with one shared picker. The search bar shows only for the macro page; other pages that use the picker (bag categories) keep EllesmereUI's own grid.
+- Fixed: ColorRewrite with "Active profile" no longer touches every profile when the active one can't be determined.
+- Fixed: the sub zone box follows EllesmereUI when it rebuilds its minimap zone text.
+- Fixed: copy chat timestamps stay with their lines after the tweak was off for a while.
+- Fixed: the item count moves to a line at the bottom when it does not fit next to a long item name.
+- Fixed: the icon category filter tries loading its data again if that was refused in combat.
+
 ## 0.4.2 (2026-11-19)
 
 - Fixed: EUI Tweaks no longer makes the EllesmereUI "Unit Frames" entry unclickable. The TOC listed EllesmereUI Options as an optional dependency, which loaded that load-on-demand addon at startup, too early for EllesmereUI to register the Unit Frames page.

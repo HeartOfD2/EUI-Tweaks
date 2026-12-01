@@ -49,6 +49,37 @@ function Count.Text(id)
     return shown
 end
 
+-- a width the client lets us calculate with, nil otherwise
+local function Plain(width)
+    if ns.IsSecret(width) or type(width) ~= "number" then return nil end
+    return width
+end
+
+-- How wide the text gets in the corner's font. Measured on a font string of our own: the tooltip's right
+-- text can answer GetStringWidth with a secret number, even right after our own SetText.
+local ruler
+local function TextWidth(like, text)
+    local font, size, flags = like:GetFont()
+    if ns.IsSecret(font) or ns.IsSecret(size) or ns.IsSecret(flags) or not font or not size then return nil end
+    if not ruler then
+        ruler = UIParent:CreateFontString(nil, "ARTWORK")
+        ruler:Hide()
+    end
+    ruler:SetFont(font, size, flags or "")
+    ruler:SetText(text)
+    return Plain(ruler:GetStringWidth())
+end
+
+-- a long item name leaves no room in the corner (the tooltip is not resized here);
+-- false too when the client hides one of the widths
+local function FitsCorner(tooltip, corner, text)
+    local title = GameTooltipTextLeft1
+    local name = 0
+    if title then name = Plain(title:GetStringWidth()) end
+    local count, room = TextWidth(corner, text), Plain(tooltip:GetWidth())
+    return name ~= nil and count ~= nil and room ~= nil and name + count + 24 <= room
+end
+
 -- No tooltip:Show() here: it redraws the tooltip during a click on a bag slot and swallows a sale at a vendor.
 -- A chat link's tooltip has its close button in that corner, so it gets a line at the bottom, like an
 -- item whose title row already carries something on the right.
@@ -61,13 +92,13 @@ local function OnItemTooltip(tooltip, data)
     local text = Count.Text(id)
     if not text then return end
     local corner = tooltip == GameTooltip and GameTooltipTextRight1
-    if corner and not corner:IsShown() then
+    if corner and not corner:IsShown() and FitsCorner(tooltip, corner, text) then
         corner:SetText(text)
         corner:SetTextColor(1, 1, 1)
         corner:Show()
-    else
-        tooltip:AddDoubleLine(L["You have"], text, 1, 0.82, 0, 1, 1, 1)
+        return
     end
+    tooltip:AddDoubleLine(L["You have"], text, 1, 0.82, 0, 1, 1, 1)
 end
 
 local function Hook()

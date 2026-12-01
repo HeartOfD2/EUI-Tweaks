@@ -62,9 +62,14 @@ function Zone.Update()
         if box then box:Hide() end
         return
     end
-    if not zoneBox then
+    if not EUI.ZoneTextBoxCurrent(zoneBox) then
+        -- EllesmereUI may build its box anew (or it was not there yet): look again, ours moves along
         zoneBox, zoneFS = EUI.ZoneTextBox()
-        if not zoneBox then return end
+        if not zoneBox then
+            if box then box:Hide() end
+            return
+        end
+        if box and box:GetParent() ~= zoneBox then box:SetParent(zoneBox) end
     end
     if not box then Build(zoneBox) end
     local sub = GetSubZoneText and GetSubZoneText() or ""
@@ -105,18 +110,19 @@ local function TakeEuiSubZone(on)
         local name = EUI.ActiveProfileName()
         local mm = EUI.MinimapSettings()
         if mm and name and not kept[name] then
-            kept[name] = { prev = mm.zoneShowSubZone and true or false }
-            mm.zoneShowSubZone = false
+            kept[name] = { prev = EUI.SubZoneShown(mm) }
+            EUI.SetSubZoneShown(mm, false)
             changed = true
         end
     else
         for name, entry in pairs(kept) do
             local mm = EUI.MinimapSettings(name)
             if mm then
-                mm.zoneShowSubZone = entry.prev or nil
-                kept[name] = nil
+                EUI.SetSubZoneShown(mm, entry.prev or nil)
                 changed = true
             end
+            -- a profile that is gone has nothing to give back: forget it as well
+            kept[name] = nil
         end
         if next(kept) == nil then Zone.Store().eui = nil end
     end

@@ -39,8 +39,9 @@ local function HookAdd(cf)
     hooked[cf] = true
     stamps[cf] = { n = 0 }
     hooksecurefunc(cf, "AddMessage", function(self)
+        -- every line is counted (also while the switch is off), so the times stay with their lines
         local s = stamps[self]
-        if not (active and s) then return end
+        if not s then return end
         s.n = s.n + 1
         s[s.n] = time()
         s[s.n - 2000] = nil
@@ -253,20 +254,17 @@ end
 function Copy.Window() return win end
 
 -- ---------------------------------------------------------------- the EllesmereUI button
-local euiBtn, euiOrig
+local euiBtn
 
 local function TakeEuiButton()
-    local b = EUI.ChatCopyButton()
+    local b = EUI.TakeChatCopyButton(function() Copy.Open(SelectedChat()) end)
     if not b then return false end
-    if euiBtn ~= b then
-        euiBtn, euiOrig = b, b:GetScript("OnClick")
-    end
-    b:SetScript("OnClick", function() Copy.Open(SelectedChat()) end)
+    euiBtn = b
     return true
 end
 
 local function GiveBackEuiButton()
-    if euiBtn and euiOrig then euiBtn:SetScript("OnClick", euiOrig) end
+    EUI.GiveBackChatCopyButton()
 end
 
 -- ---------------------------------------------------------------- fallback icons

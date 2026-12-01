@@ -16,17 +16,20 @@ local IconFilter = ns.IconFilter
 local Search = ns.Module("iconsearch", { on = false })
 ns.IconSearch = Search
 
--- EllesmereUI's picker geometry (EUI_ForeverEssentials_Macros_Options.lua, OpenPicker):
--- a 10 x 6 grid of 40-unit cells at (20, -70). While the extension is on, the popup
--- grows to fit our larger grid; its own size comes back when the extension is off.
+-- EllesmereUI's picker geometry (EllesmereUI_IconPicker.lua from 9.9, before that
+-- EUI_ForeverEssentials_Macros_Options.lua): a 10 x 6 grid of 40-unit cells at (20, -70).
+-- While the extension is on, the popup grows to fit our larger grid; its own size comes
+-- back when the extension is off or another page opens the shared picker.
 local EUI_COLS, EUI_ROWS = 10, 6
 local COLS, ROWS, SIZE = 14, 9, 40
 local GRID_X, GRID_Y = 20, -70
 local QUESTION = 134400   -- INV_Misc_QuestionMark: the macro shows its spell's icon (#showtooltip)
-local origW, origH         -- the popup size EllesmereUI gave it
+local baseW, baseH         -- the popup size EllesmereUI gave it
+local grownW, grownH       -- the size we gave it, nil while it has its own
 
 local active = false
 local dimmer, popup        -- EllesmereUI's frames, once found
+local shared               -- true for EllesmereUI's shared picker (9.9 and later)
 local bar, grid            -- ours
 local cells = {}
 local query, scroll = "", 0
@@ -389,14 +392,20 @@ local function Build()
 end
 
 -- ---------------------------------------------------------------- open / close
--- the popup grows by the extra columns and rows of our grid; nil = back to its own size
+-- the popup grows by the extra columns and rows of our grid; nil = back to its own size.
+-- EllesmereUI sizes the shared picker again whenever its layout changes (another page, a
+-- longer subtitle): a size that is not ours is its own and becomes the new base.
+local function Near(a, b) return a and b and math.abs(a - b) < 0.5 end
 local function SizePopup(grow)
     if not popup then return end
-    if not origW then origW, origH = popup:GetWidth(), popup:GetHeight() end
+    local w, h = EUI.IconPickerSize(popup)
+    if not (Near(w, grownW) and Near(h, grownH)) then baseW, baseH = w, h end
     if grow then
-        popup:SetSize(origW + (COLS - EUI_COLS) * SIZE, origH + (ROWS - EUI_ROWS) * SIZE)
+        grownW, grownH = baseW + (COLS - EUI_COLS) * SIZE, baseH + (ROWS - EUI_ROWS) * SIZE
+        EUI.SetIconPickerSize(popup, grownW, grownH)
     else
-        popup:SetSize(origW, origH)
+        if grownW then EUI.SetIconPickerSize(popup, baseW, baseH) end
+        grownW, grownH = nil, nil
     end
 end
 
@@ -406,13 +415,23 @@ local function FitAll()
 end
 
 local function OnPickerShow()
-    if not active then
+    if not active or not EUI.IconPickerForMacro(popup, shared) then
         if bar then bar:Hide() grid:Hide() end
         SizePopup(false)
         return
     end
     if not bar then Build() end
     SizePopup(true)
+    -- the shared picker lays itself out right after it is shown: grow again once that is done
+    if shared then
+        bar:SetAlpha(0)
+        grid:SetAlpha(0)
+        C_Timer.After(0, function()
+            if active and dimmer:IsShown() and bar:IsShown() then SizePopup(true) end
+            bar:SetAlpha(1)
+            grid:SetAlpha(1)
+        end)
+    end
     FitAll()
     icons = nil   -- the spellbook part is read again on every open, as EllesmereUI does
     IconFilter.Load()
@@ -434,9 +453,9 @@ end
 
 local function Attach()
     if dimmer then return true end
-    local d, p = EUI.IconPicker()
+    local d, p, isShared = EUI.IconPicker()
     if not d then return false end
-    dimmer, popup = d, p
+    dimmer, popup, shared = d, p, isShared
     dimmer:HookScript("OnShow", OnPickerShow)
     dimmer:HookScript("OnHide", OnPickerHide)
     if dimmer:IsShown() then OnPickerShow() end

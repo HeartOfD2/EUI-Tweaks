@@ -3,7 +3,7 @@
 -- lives in this file. The rest of the addon asks ns.EUI only. Each access is
 -- checked and falls back quietly, so an EllesmereUI update breaks at most one
 -- function here instead of the whole addon.
--- Checked against EllesmereUI 9.6.
+-- Checked against EllesmereUI 9.9.5 (26.11.2026).
 -- ---------------------------------------------------------------------------
 local _, ns = ...
 local EUI = {}
@@ -159,6 +159,33 @@ function EUI.ChatCopyButton()
     return nil
 end
 
+-- Our click on EllesmereUI's "Copy Chat" button: its own click handler is kept and given back. Returns the button,
+-- or nil without one.
+local copyBtn, copyOrig
+function EUI.TakeChatCopyButton(onClick)
+    local b = EUI.ChatCopyButton()
+    if not b then return nil end
+    if copyBtn ~= b then
+        if copyBtn and copyOrig then pcall(copyBtn.SetScript, copyBtn, "OnClick", copyOrig) end
+        copyBtn, copyOrig = b, b:GetScript("OnClick")
+    end
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+function EUI.GiveBackChatCopyButton()
+    if copyBtn and copyOrig then pcall(copyBtn.SetScript, copyBtn, "OnClick", copyOrig) end
+end
+
+-- EllesmereUI Chat's visibility rule in a chat settings table (from ChatStore / ChatStoreOf): read and write
+local OVERRIDE = "visibilityOverride"
+function EUI.ChatOverride(store) return type(store) == "table" and store[OVERRIDE] or nil end
+function EUI.SetChatOverride(store, value)
+    if type(store) ~= "table" then return end
+    store[OVERRIDE] = value
+    EUI.RequestVisibilityUpdate()
+end
+
 -- The panels EllesmereUI Chat draws around the chat: the background and the sidebar of ChatFrame1, and the
 -- frames it hangs on them (tab strip with the channel tabs, the background above the tabs, the border). They
 -- fade out over a second on their own; hiding them lets the chat vanish at once. They are unnamed frames in
@@ -256,31 +283,77 @@ function EUI.MinimapSettings(profileName)
     return type(mm) == "table" and type(mm.minimap) == "table" and mm.minimap or nil
 end
 
+-- EllesmereUI Minimap's "Display Sub Zone" in a minimap settings table (from MinimapSettings)
+function EUI.SubZoneShown(mm) return type(mm) == "table" and mm.zoneShowSubZone and true or false end
+-- value: false = off, true = on, nil = EllesmereUI's default
+function EUI.SetSubZoneShown(mm, value)
+    if type(mm) == "table" then mm.zoneShowSubZone = value end
+end
+
+-- the zone box found earlier still is EllesmereUI's: on the minimap and shown (it may be built anew)
+function EUI.ZoneTextBoxCurrent(box)
+    local map = rawget(_G, "Minimap")
+    if type(box) ~= "table" or type(map) ~= "table" then return false end
+    local ok, current = pcall(function() return box:GetParent() == map and box:IsShown() end)
+    return ok and current and true or false
+end
+
 -- makes EllesmereUI write its zone text again (its box updates on the zone events)
 function EUI.RefreshZoneText(box)
     local fn = box and box.GetScript and box:GetScript("OnEvent")
     if fn then pcall(fn, box, "ZONE_CHANGED") end
 end
 
--- ---------------------------------------------------------------- macro icon picker
--- The popup EllesmereUI builds for "Choose Icon" (Forever Essentials > Macros):
--- BuildPopupShell("EUIMacroIconPicker") makes the globals <name>Dimmer / <name>Popup.
+-- ---------------------------------------------------------------- icon picker
+-- From EllesmereUI 9.9 one icon picker serves the whole suite (EllesmereUI_IconPicker.lua, ShowIconPicker):
+-- the macro page ("Choose Icon") and others such as the bag categories ("Change Icon").
+-- BuildPopupShell("EUIIconPicker") makes the globals <name>Dimmer / <name>Popup. Up to 9.8 only the
+-- macro page had one, "EUIMacroIconPicker". Returns dimmer, popup and whether the picker is the shared one.
+local PICKERS = { { "EUIIconPicker", true }, { "EUIMacroIconPicker", false } }
 function EUI.IconPicker()
-    local dimmer, popup = rawget(_G, "EUIMacroIconPickerDimmer"), rawget(_G, "EUIMacroIconPickerPopup")
-    if type(dimmer) == "table" and type(popup) == "table" then return dimmer, popup end
+    for _, p in ipairs(PICKERS) do
+        local dimmer, popup = rawget(_G, p[1] .. "Dimmer"), rawget(_G, p[1] .. "Popup")
+        if type(dimmer) == "table" and type(popup) == "table" then return dimmer, popup, p[2] end
+    end
     return nil
 end
 
--- one of the picker's own icon buttons: clicking it with a value picks that value
--- through EllesmereUI's own code (close the popup, hand the icon to the macro)
-function EUI.IconPickerCell(popup)
-    for _, child in ipairs({ popup:GetChildren() }) do
-        if child.GetObjectType and child:GetObjectType() == "Button" and child.plus ~= nil
-            and child.GetScript and child:GetScript("OnClick") then
-            return child
+-- true while the picker shows the macro page's open. The shared picker tells its callers apart only by
+-- the title it shows: the macro page's is EllesmereUI's "Choose Icon" (checked against EllesmereUI 9.9.5).
+function EUI.IconPickerForMacro(popup, shared)
+    if not shared then return true end
+    local want = "Choose Icon"
+    local tr = Fn(Lib(), "L")
+    if tr then
+        local ok, t = pcall(tr, want)
+        if ok and type(t) == "string" and t ~= "" then want = t end
+    end
+    for _, region in ipairs({ popup:GetRegions() }) do
+        if region.GetObjectType and region:GetObjectType() == "FontString" then
+            local t = TextOf(region)
+            if t == want or t == "Choose Icon" then return true end
         end
     end
-    return nil
+    return false
+end
+
+-- the picker popup's size, and setting it (our larger grid)
+function EUI.IconPickerSize(popup) return popup:GetWidth(), popup:GetHeight() end
+function EUI.SetIconPickerSize(popup, w, h) popup:SetSize(w, h) end
+
+-- one of the picker's own icon buttons: clicking it with a value picks that value
+-- through EllesmereUI's own code (close the popup, hand the icon to the macro).
+-- 9.9 cells carry .icon and .brd, the old macro picker's cells .plus; a shown cell first.
+function EUI.IconPickerCell(popup)
+    local first
+    for _, child in ipairs({ popup:GetChildren() }) do
+        if child.GetObjectType and child:GetObjectType() == "Button" and child.GetScript and child:GetScript("OnClick")
+            and (child.plus ~= nil or (child.icon ~= nil and child.brd ~= nil)) then
+            if child:IsShown() then return child end
+            first = first or child
+        end
+    end
+    return first
 end
 
 -- ---------------------------------------------------------------- Shifter (Quality of Life)

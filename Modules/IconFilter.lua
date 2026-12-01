@@ -29,7 +29,8 @@ function IconFilter.Load()
     local d = rawget(_G, "EUITweaksIconData")
     if type(d) ~= "table" or type(d.id) ~= "table" or type(d.name) ~= "table"
         or type(d.tags) ~= "table" or type(d.categories) ~= "table" then
-        loadFailed = true
+        -- in combat the load may only be refused for now: the next open tries again
+        if not InCombatLockdown() then loadFailed = true end
         return false
     end
     local n = 0
