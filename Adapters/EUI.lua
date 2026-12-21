@@ -283,6 +283,13 @@ function EUI.MinimapSettings(profileName)
     return type(mm) == "table" and type(mm.minimap) == "table" and mm.minimap or nil
 end
 
+-- whether EllesmereUI still has a profile of this name (its minimap settings may be missing even then)
+function EUI.ProfileExists(profileName)
+    local db = rawget(_G, "EllesmereUIDB")
+    return type(db) == "table" and type(db.profiles) == "table" and type(profileName) == "string"
+        and db.profiles[profileName] ~= nil or false
+end
+
 -- EllesmereUI Minimap's "Display Sub Zone" in a minimap settings table (from MinimapSettings)
 function EUI.SubZoneShown(mm) return type(mm) == "table" and mm.zoneShowSubZone and true or false end
 -- value: false = off, true = on, nil = EllesmereUI's default

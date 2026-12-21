@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5 (2026-12-21)
+
+- Item count: whether the count sits in the top right corner or on its own line now depends only on the tooltip's own
+  lines, so the same item always shows it in the same place.
+- Zone text: switching it off gives EllesmereUI's "Display Sub Zone" back even when a profile's minimap settings were
+  missing at the time of an earlier switch-off.
+
 ## 0.4.4 (2026-12-21)
 
 - Tested with EllesmereUI 10.2.3.

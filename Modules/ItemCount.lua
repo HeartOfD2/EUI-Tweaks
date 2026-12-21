@@ -70,14 +70,43 @@ local function TextWidth(like, text)
     return Plain(ruler:GetStringWidth())
 end
 
--- a long item name leaves no room in the corner (the tooltip is not resized here);
+-- The corner takes the count when the title row with it is no wider than the tooltip's other lines (or MIN_ROOM):
+-- a long item name would make the whole tooltip wider. Measured from the lines, not from tooltip:GetWidth(): in the
+-- post-call the tooltip is not laid out yet and still has the previous tooltip's width.
 -- false too when the client hides one of the widths
+local MIN_ROOM = 250 -- a tooltip with only short lines may still grow this wide for the corner
+local LINE_GAP = 20  -- between a line's left and right text
+
+local function BodyWidth(tooltip)
+    local name = tooltip:GetName()
+    local n = type(tooltip.NumLines) == "function" and tooltip:NumLines() or 0
+    if type(name) ~= "string" or ns.IsSecret(n) or type(n) ~= "number" then return nil end
+    local widest = 0
+    for i = 2, n do
+        local left, right = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
+        local w = 0
+        if left and left:IsShown() then
+            local lw = Plain(left:GetStringWidth())
+            if not lw then return nil end
+            w = lw
+        end
+        if right and right:IsShown() then
+            local rw = Plain(right:GetStringWidth())
+            if not rw then return nil end
+            w = w + LINE_GAP + rw
+        end
+        if w > widest then widest = w end
+    end
+    return widest
+end
+
 local function FitsCorner(tooltip, corner, text)
     local title = GameTooltipTextLeft1
     local name = 0
     if title then name = Plain(title:GetStringWidth()) end
-    local count, room = TextWidth(corner, text), Plain(tooltip:GetWidth())
-    return name ~= nil and count ~= nil and room ~= nil and name + count + 24 <= room
+    local count, body = TextWidth(corner, text), BodyWidth(tooltip)
+    if name == nil or count == nil or body == nil then return false end
+    return name + count + 24 <= math.max(body, MIN_ROOM)
 end
 
 -- No tooltip:Show() here: it redraws the tooltip during a click on a bag slot and swallows a sale at a vendor.

@@ -120,9 +120,11 @@ local function TakeEuiSubZone(on)
             if mm then
                 EUI.SetSubZoneShown(mm, entry.prev or nil)
                 changed = true
+                kept[name] = nil
+            elseif not EUI.ProfileExists(name) then
+                kept[name] = nil -- a profile that is gone has nothing to give back
             end
-            -- a profile that is gone has nothing to give back: forget it as well
-            kept[name] = nil
+            -- (a profile whose minimap settings are missing right now keeps its value for the next give-back)
         end
         if next(kept) == nil then Zone.Store().eui = nil end
     end
