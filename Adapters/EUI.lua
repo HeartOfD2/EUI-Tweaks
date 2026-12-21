@@ -3,7 +3,7 @@
 -- lives in this file. The rest of the addon asks ns.EUI only. Each access is
 -- checked and falls back quietly, so an EllesmereUI update breaks at most one
 -- function here instead of the whole addon.
--- Checked against EllesmereUI 9.9.5 (26.11.2026).
+-- Checked against EllesmereUI 10.2.3 (21.12.2026).
 -- ---------------------------------------------------------------------------
 local _, ns = ...
 local EUI = {}
@@ -319,9 +319,13 @@ function EUI.IconPicker()
 end
 
 -- true while the picker shows the macro page's open. The shared picker tells its callers apart only by
--- the title it shows: the macro page's is EllesmereUI's "Choose Icon" (checked against EllesmereUI 9.9.5).
+-- the title it shows: the macro page's is EllesmereUI's "Choose Icon". Since 10.0 Quickdraw uses the same title
+-- but asks for the Custom Icon ID row (popup.customRow shown, no subtitle): that is not the macro page
+-- (checked against EllesmereUI 10.2.3).
 function EUI.IconPickerForMacro(popup, shared)
     if not shared then return true end
+    local row = rawget(popup, "customRow")
+    if type(row) == "table" and row.IsShown and row:IsShown() then return false end
     local want = "Choose Icon"
     local tr = Fn(Lib(), "L")
     if tr then
@@ -435,20 +439,25 @@ function EUI.OnProfileChange(fn)
     end)
 end
 
--- the global tables EllesmereUI saves: { name, table }, EllesmereUIDB first
+-- the module tables that keep profiles / colors (checked against EllesmereUI 10.2.3). Left out on purpose:
+-- EllesmereUIChatScrollDB (chat history), EllesmereUIMythicRunsDB (run log), EllesmereUIDragonRidingDB,
+-- EllesmereUIGroupFinderDB / CharDB and EllesmereUISimpleLootCouncilDB (no colors).
+local SAVED_MODULES = {
+    "ActionBars", "AuraBuffReminders", "Bags", "BlizzardSkin", "Chat", "CooldownManager", "DamageMeters",
+    "DataBars", "Friends", "Minimap", "MythicTimer", "Nameplates", "QoL", "QuestTracker", "Quickdraw",
+    "RaidFrames", "ResourceBars", "UnitFrames",
+}
+
+-- the global tables EllesmereUI saves that may hold colors: { name, table }, EllesmereUIDB first
 function EUI.SavedTables()
     local out = {}
     local main = rawget(_G, MAIN_ROOT)
     if type(main) == "table" then out[1] = { MAIN_ROOT, main } end
-    local names = {}
-    for name, v in pairs(_G) do
-        if type(name) == "string" and type(v) == "table" and name ~= MAIN_ROOT
-            and name:match("^EllesmereUI%w*DB$") then
-            names[#names + 1] = name
-        end
+    for _, mod in ipairs(SAVED_MODULES) do
+        local name = "EllesmereUI" .. mod .. "DB"
+        local v = rawget(_G, name)
+        if type(v) == "table" then out[#out + 1] = { name, v } end
     end
-    table.sort(names)
-    for _, name in ipairs(names) do out[#out + 1] = { name, _G[name] } end
     return out
 end
 

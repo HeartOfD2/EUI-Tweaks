@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 (2026-12-21)
+
+- Tested with EllesmereUI 10.2.3.
+- Fixed: with EllesmereUI 10 the icon search bar covered part of Quickdraw's own icon picker; it now shows only for the macro page.
+- ColorRewrite looks only through the EllesmereUI settings that hold colors, so EllesmereUI 10's chat history no longer turns up in the hit list.
+
 ## 0.4.3 (2026-12-01)
 
 - Fixed: the icon search works again with EllesmereUI 9.9, which replaced the macro page's own icon picker with one shared picker. The search bar shows only for the macro page; other pages that use the picker (bag categories) keep EllesmereUI's own grid.

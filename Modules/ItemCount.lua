@@ -1,8 +1,8 @@
 -- ---------------------------------------------------------------------------
 -- Tweaks > Item count: for stackable items, the top right corner of the tooltip
 -- shows how many this character has, all stacks added up, and the split between
--- bags and bank once the bank holds some. EllesmereUI's own "Tooltip Item Counts"
--- does not run on this client. The tooltip hook is set on the first switch-on; it
+-- bags and bank once the bank holds some. EllesmereUI 10 removed its own "Tooltip Item
+-- Counts" (replacement: Syndicator); checked against EllesmereUI 10.2.3. The tooltip hook is set on the first switch-on; it
 -- can't be removed again, so it just returns while the switch is off.
 -- ---------------------------------------------------------------------------
 local _, ns = ...
